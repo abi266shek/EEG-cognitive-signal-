@@ -3,11 +3,11 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import LabelEncoder
 
-ROOT = Path(__file__).resolve().parents[1]
-CSV_PATH = ROOT / "data" / "processed" / "eeg_windows.csv"
+from config.settings import CSV_PATH, SEQUENCE_LENGTH
+
 REQUIRED = {"subject_id", "window_id", "timestamp", "channel", "value", "workload_label"}
 
-def load_windows(csv_path=CSV_PATH, sequence_length=128):
+def load_windows(csv_path=CSV_PATH, sequence_length=SEQUENCE_LENGTH):
     if not Path(csv_path).exists():
         raise FileNotFoundError(
             f"Missing {csv_path}. Prepare the STEW data as described in README.md; "

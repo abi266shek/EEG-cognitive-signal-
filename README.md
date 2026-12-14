@@ -46,18 +46,37 @@ streamlit run app.py
 ```
 The dashboard displays the generated training metrics (`models/metrics.json`) and plots EEG signal trends from an uploaded prepared CSV. It will explain when trained artifacts are missing. Live model prediction in the dashboard is not implemented.
 
+## Smoke test without the dataset
+To check that everything runs before you have prepared STEW data, you can generate a clearly synthetic file (random noise, not EEG):
+```bash
+python scripts/generate_synthetic_sample.py
+python -m src.train --csv data/processed/synthetic_eeg_windows.csv
+```
+Metrics from this file are meaningless and must not be reported.
+
+## Tests
+```bash
+pip install pytest
+python -m pytest
+```
+
 ## Repository structure
 ```text
 eeg-cognitive-load-detection/
-├── app.py
+├── app.py                 # Streamlit dashboard
+├── config/                # Paths and hyper-parameters
 ├── data/
-│   └── processed/       # prepared EEG CSV; not committed
-├── models/              # generated model files; not committed
-├── src/
-│   ├── data.py
-│   ├── model.py
-│   └── train.py
+│   ├── raw/               # original dataset files (not committed)
+│   └── processed/         # prepared CSV (not committed)
+├── docs/                  # Dataset format and methodology notes
+├── models/                # Generated model + metrics (not committed)
+├── outputs/               # Generated plots / reports (not committed)
+├── scripts/               # Synthetic sample generator
+├── src/                   # data.py, model.py, train.py
+├── tests/                 # Unit tests for the data loader
 ├── requirements.txt
+├── pytest.ini
+├── LICENSE
 └── README.md
 ```
 

@@ -1,26 +1,28 @@
 from pathlib import Path
+import argparse
 import json
 import numpy as np
 import tensorflow as tf
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support, classification_report
 from sklearn.preprocessing import StandardScaler
-from src.data import load_windows, ROOT
+from config import settings
+from src.data import load_windows
 from src.model import build_cnn_lstm
 
-def main():
-    X, y, subjects, encoder = load_windows()
+def main(csv_path=None):
+    X, y, subjects, encoder = load_windows(csv_path or settings.CSV_PATH)
     if len(np.unique(y)) < 2:
         raise ValueError("Training requires at least two workload classes in the prepared dataset.")
 
     unique_subjects = np.unique(subjects)
-    if len(unique_subjects) >= 3:
-        splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+    if len(unique_subjects) >= settings.MIN_SUBJECTS_FOR_SUBJECT_SPLIT:
+        splitter = GroupShuffleSplit(n_splits=1, test_size=settings.TEST_SIZE, random_state=settings.SEED)
         train_idx, test_idx = next(splitter.split(X, y, groups=subjects))
         split_note = "subject-wise holdout"
     else:
         train_idx, test_idx = train_test_split(
-            np.arange(len(y)), test_size=0.2, random_state=42, stratify=y
+            np.arange(len(y)), test_size=settings.TEST_SIZE, random_state=settings.SEED, stratify=y
         )
         split_note = "window-wise holdout (limited subject count; results may be optimistic)"
 
@@ -33,9 +35,10 @@ def main():
     model = build_cnn_lstm(X_scaled.shape[1:], len(encoder.classes_))
     model.fit(
         X_scaled[train_idx], y[train_idx],
-        validation_split=0.15, epochs=25, batch_size=32,
+        validation_split=settings.VALIDATION_SPLIT, epochs=settings.EPOCHS,
+        batch_size=settings.BATCH_SIZE,
         callbacks=[tf.keras.callbacks.EarlyStopping(
-            patience=4, restore_best_weights=True
+            patience=settings.EARLY_STOPPING_PATIENCE, restore_best_weights=True
         )],
         verbose=1
     )
@@ -53,8 +56,8 @@ def main():
         "class_names": encoder.classes_.tolist(),
         "test_windows": int(len(test_idx))
     }
-    model_dir = ROOT / "models"
-    model_dir.mkdir(exist_ok=True)
+    model_dir = settings.MODELS_DIR
+    model_dir.mkdir(parents=True, exist_ok=True)
     model.save(model_dir / "cnn_lstm.keras")
     np.savez(model_dir / "preprocessing.npz", mean=scaler.mean_, scale=scaler.scale_)
     (model_dir / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
@@ -65,4 +68,6 @@ def main():
     print(classification_report(y[test_idx], predictions, target_names=encoder.classes_, zero_division=0))
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Train the CNN+LSTM baseline.")
+    parser.add_argument("--csv", default=None, help="Path to a prepared EEG window CSV (default: data/processed/eeg_windows.csv)")
+    main(parser.parse_args().csv)
